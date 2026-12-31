@@ -1,0 +1,33 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install toolchain
+        run: rustup toolchain install
+      - run: cargo test --release --locked
+      - run: cargo build --release --locked
+      - name: Compiler and checksum
+        shell: pwsh
+        run: |
+          Get-ChildItem target\release\build -Recurse -Filter output | Select-String 'cl.exe' | Select-Object -First 3
+          $b = [IO.File]::ReadAllBytes('target\release\smp-sim.exe'); $pe = [BitConverter]::ToInt32($b, 60)
+          "linker $($b[$pe + 26]).$($b[$pe + 27])"
+          (Get-FileHash target\release\smp-sim.exe -Algorithm SHA256).Hash
+        env:
+          CC_ENABLE_DEBUG_OUTPUT: 1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: smp-sim
+          path: target/release/smp-sim.exe
+          retention-days: 7
